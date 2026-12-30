@@ -147,19 +147,53 @@ curl -i http://localhost:8080/cart \
 
 Use `./mvnw test` and `./mvnw clean verify` in Git Bash, or `.\mvnw.cmd test` and `.\mvnw.cmd clean verify` in PowerShell. Surefire writes reports in `target/surefire-reports`. Mockito tests check service behavior, MVC slices check HTTP mappings and permissions, and the full-context H2 suite exercises real authentication, persistence, and checkout rollback. Test banners are disabled. See [verification evidence and manual checks](docs/backend-audit.md) for results and coverage boundaries.
 
-The backend audit passed **93 automated tests** in both the full suite and a clean verification build, with zero failures, errors, or skips. No line coverage percentage was measured.
+The backend audit passed **93 automated tests** with zero failures, errors, or skips. Maven `clean verify` and [GitHub Actions Backend CI](https://github.com/AndresAsencios/black-cat-market-api/actions/runs/52681075708) passed. No line coverage percentage was measured.
 
-Import the supplied Insomnia collection from the capstone starter package and select its localhost environment. See the [manual verification checklist](docs/backend-audit.md#manual-verification) before using a separate disposable MySQL instance. The collection may contain course sample credentials. Keep those local.
+The core Phase 1–5 Insomnia workflows, order history, and order details passed against the isolated `grocerystore_smoke_pr25` MySQL database. The original development database was preserved. See the [manual verification results](docs/backend-audit.md#manual-verification) and [repeatable smoke checks](docs/backend-audit.md#repeatable-smoke-checks). The starter collection may contain course sample credentials. Keep those local.
 
-### Screenshot checklist
+## Application screenshots
 
-Capture these from a running application and add files under `docs/screenshots/` when available. Redact credentials, bearer tokens, and personal information before publishing. You can add storefront screenshots after the separate frontend is ready.
+The following screenshots were captured during manual API regression testing against an isolated MySQL database.
 
-- [ ] Black Cat Market startup banner.
-- [ ] Successful Maven verification summary.
-- [ ] Insomnia examples of public catalog, authenticated cart, and checkout.
-- [ ] Order details showing historical price and total.
-- [ ] MySQL order and line-item rows for a synthetic customer.
+### Product Search and Filtering
+
+Successful combined category and price filtering using Insomnia.
+
+![Product filtering](docs/screenshots/product-filtering.webp)
+
+### Authentication and Authorization
+
+Public administrator registration is rejected with HTTP 403 Forbidden.
+
+![Administrator registration blocked](docs/screenshots/admin-registration-blocked.webp)
+
+### Persistent Shopping Cart
+
+Authenticated shopping cart retrieval with product details, quantities, and calculated totals.
+
+![Shopping cart](docs/screenshots/shopping-cart.webp)
+
+### Checkout and Order Management
+
+Successful retrieval of an existing order, including its historical prices and line items.
+
+![Order details](docs/screenshots/order-details.webp)
+
+### Historical Price Preservation
+
+The current catalog price was reduced from $499.99 to $399.99. The completed order retained the $499.99 purchase price and its $502.78 total.
+
+![Historical pricing](docs/screenshots/historical-price.webp)
+
+### Additional Verification Evidence
+
+- [Persistent cart after application restart](docs/screenshots/cart-after-restart.webp)
+- [MySQL order records](docs/screenshots/mysql-orders.webp)
+- [MySQL order line items](docs/screenshots/mysql-order-line-items.webp)
+
+All records shown are disposable test data, including product names and prices modified during regression testing.
+
+The storefront screenshots and final presentation preparation are still pending.
 
 ## Interesting code: transactional checkout
 

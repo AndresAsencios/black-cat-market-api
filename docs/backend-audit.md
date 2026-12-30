@@ -16,7 +16,7 @@ Evidence comes from source inspection, existing controller or service tests, and
 | Phase 4 profiles | Signed-in GET/PUT, blank profile created in the same transaction as registration, ownership from JWT principal, supplied user ID cannot select a record. Invalid email or overlong values return 400. Omitted or null fields preserve values; explicit empty strings can clear optional fields. | Profile MVC and service tests. Full-context tests cover BCrypt registration, no password in JSON, invalid email, partial update, and a conflicting user ID. |
 | Phase 5 checkout | Authenticated, bodyless POST of current user's cart. Saves shipping snapshot and line price, quantity and monetary discount. Clears only that user's cart inside the same transaction. Empty cart or incomplete shipping returns 400, missing profile returns 404. | Order MVC and service tests. Full-context test checks 201, saved header/lines, only owner cart cleared, repeated sequential checkout returns 400, and a forced insert failure rolls back the header and leaves cart rows. |
 | Bonus order history | GET lists only caller's headers. Detail returns order, line items, and total from stored prices/discounts and shipping. Missing or other owners' IDs return the same 404. | Order MVC and service tests. Full-context test checks changed catalog price does not alter historical total and a second customer's request is denied. |
-| Delivery | README, endpoint reference, setup, test commands, ER and architecture diagrams, checkout code explanation, and 10-minute talk outline. | Screenshot checklist is ready for authentic images. Insomnia and real MySQL evidence remain a manual step. |
+| Delivery | README, endpoint reference, setup, test commands, ER and architecture diagrams, checkout code explanation, and 10-minute talk outline. | Core Insomnia/MySQL evidence and eight backend screenshots are documented. Storefront screenshots and presentation preparation remain. |
 
 ## Findings and disposition
 
@@ -47,21 +47,21 @@ Evidence comes from source inspection, existing controller or service tests, and
 - Final audit branch: **93 tests passed** in both `test` and `clean verify`, with 0 failures, 0 errors, and 0 skips. Clean verification produced the repackaged backend JAR.
 - Verification runs use separate build output and an embedded database. The repository's personal MySQL database is never used by the tests. JaCoCo was left out because behavior and transactional evidence are the acceptance targets. No coverage percentage was measured.
 - Verified Maven Wrapper 3.9.16 from both PowerShell and Git Bash with Java 17. The Windows launcher previously exited with a batch parse error in the current folder name. Moving its downloader outside the conditional block fixed the observed failure.
-- The GitHub workflow definition runs `clean verify` on PRs and pushes to `main`, with read-only repository permissions and no course database credentials. The latest remote run inspected was [Bootstrap Capstone Project](https://github.com/AndresAsencios/black-cat-market-api/actions/runs/52673822984), which passed and seeds issues. A test CI run requires publishing the branch and opening a PR.
+- The [Backend CI workflow run](https://github.com/AndresAsencios/black-cat-market-api/actions/runs/52681075708) for [draft PR #25](https://github.com/AndresAsencios/black-cat-market-api/pull/25) passed `clean verify` with 93 tests and zero failures, errors, or skips. The workflow uses read-only repository permissions and test fixtures.
 
-## Manual verification
+## Repeatable smoke checks
 
-Port 3307 had a local listener, but the task shell had neither `DB_PASSWORD` nor `JWT_SECRET`. The development server and MySQL data were left untouched.
+Use these steps to reproduce the smoke test or extend its coverage. The [recorded results](#manual-verification) apply to the core workflows. The additional edge cases in this checklist are useful follow-up checks without a claim that each was exercised manually.
 
 1. Use a disposable MySQL instance on port 3307 with the course grocery schema. The supplied script drops and recreates its database, so import only into a fresh disposable instance. Set local credentials and JWT secret privately, start the API on 8080, and open Swagger UI.
 2. In Insomnia, run category CRUD and product regressions. Check public reads, customer write denial, administrator writes, lookup of an unknown category and its products, invalid search ranges, full stock update and a fresh GET. Verify a product's category and SQL FK constraints, then try deleting a category containing products and a product referenced by a cart or order. Expect 409 for both deletes.
 3. Use two disposable users. Verify private profile/cart endpoints without a bearer token return 401. Update only one user's profile, include the other user's ID in the payload, and confirm the other account is untouched. Add the same product twice, restart the API with the same local secret, and confirm the cart persists. Send missing, zero, and negative quantities and verify each returns 400 without changing the cart.
 4. Checkout using a filled shipping profile, with no body. Verify order and order-line rows and an empty cart for the buyer. Check that the other account's cart is unchanged and that both GET routes enforce ownership. Verify 400 on a repeat checkout of the now-empty cart. Change the product price and verify the existing order's stored sales price and total remain fixed.
-5. Capture the real screenshots listed in the README. Save the regression results and rehearse the 10-minute presentation. Concurrent writes and MySQL-specific lock behavior need separate testing with disposable data before any public deployment.
+5. Capture storefront screenshots after local integration and rehearse the 10-minute presentation. Concurrent writes and MySQL-specific lock behavior need separate testing with disposable data before public deployment.
 
 ## GitHub follow-up
 
-At audit time the repository had no open PRs. PRs #17–#24 were merged. Issues #3, #9–#13 are closed/Done, consistent with source and available evidence. Issues #1 and #2 are still open despite merged regressions in PR #19. Review their acceptance criteria against the tests and close them after the owner confirms the manual evidence. Issues #6–#8 are actionable on this audit branch and should stay open until the fixes merge and the MySQL/Insomnia smoke check is recorded. #5 can close when seeded local startup is recorded. #14–#16 still need genuine screenshots, final evidence and the presentation. #4 is an optional enhancement. No duplicate issues were found, and the board was reviewed without writes.
+At audit time, PRs #17–#24 had merged. Backend finalization is now in [draft PR #25](https://github.com/AndresAsencios/black-cat-market-api/pull/25). The recorded smoke results support reviewing the acceptance criteria for #1 and #2. Review #6–#8 after the audit changes merge, using the documented automated and manual evidence. The backend screenshots and verification results are available for #14 and #15. Storefront screenshots and final presentation work remain. #4 is an optional enhancement.
 
 ## Readiness checklist
 
@@ -70,9 +70,10 @@ At audit time the repository had no open PRs. PRs #17–#24 were merged. Issues 
 - [x] Default registration protects the admin role and supports an isolated course exercise.
 - [x] OpenAPI, architecture, database relationships, and local setup are documented.
 - [x] Full Maven test suite and clean verification build passed.
-- [ ] Finish the local MySQL and Insomnia smoke check with the final branch.
-- [ ] Capture authentic screenshots and prepare the final demonstration.
-- [ ] Publish with approval, then verify the first GitHub Actions run.
+- [x] Core Insomnia workflows passed against isolated MySQL.
+- [x] Eight genuine backend verification screenshots are included in the README.
+- [x] Draft PR #25 is open and Backend CI passed.
+- [ ] Capture storefront screenshots and prepare the final presentation.
 - [ ] Before public deployment, resolve or explicitly accept the concurrency, auth and dependency items above.
 
 ## Change inventory and review handoff
@@ -106,4 +107,55 @@ Suggested pull request title: **Finalize the Black Cat Market backend for storef
 
 Suggested description:
 
-> Harden default customer registration and retain an isolated course administrator workflow. Validate catalog, cart, profile and checkout inputs while keeping successful response formats. Add embedded rollback and ownership coverage, align Spring Boot and Swagger, fix the Windows wrapper, and document local setup and the capstone requirements. Real MySQL and Insomnia smoke tests and actual screenshots remain submission tasks.
+> Harden default customer registration and retain an isolated course administrator workflow. Validate catalog, cart, profile and checkout inputs while keeping successful response formats. Add embedded rollback and ownership coverage, align Spring Boot and Swagger, fix the Windows wrapper, and document local setup and the capstone requirements. Core MySQL and Insomnia smoke tests passed, and the README includes eight genuine backend screenshots.
+
+## Manual verification
+
+In December 2026, manual API regression testing was performed against an isolated MySQL database named `grocerystore_smoke_pr25`, leaving the original development database untouched by the smoke tests.
+
+| Verification | Result |
+|---|---|
+| Customer registration | Passed |
+| Customer and administrator authentication | Passed |
+| Public administrator registration protection | Passed |
+| Phase 1 — Category management | Core Insomnia workflows passed |
+| Phase 2 — Product search and update regressions | Core Insomnia workflows passed |
+| Phase 3 — Shopping cart | Core Insomnia workflows passed |
+| Phase 4 — User profiles | Core Insomnia workflows passed |
+| Phase 5 — Checkout | Core Insomnia workflows passed |
+| Order history and order details | Passed |
+| Shopping cart persistence across application restart | Passed |
+| MySQL order and line-item persistence | Passed |
+| Historical order price preservation | Passed |
+| Maven automated tests | 93 passed, zero failures, errors or skips |
+| GitHub Actions Backend CI | Passed |
+
+### Security Verification
+
+Public administrator registration returned HTTP 403 Forbidden. A follow-up MySQL query confirmed that no unauthorized administrator account was created.
+
+Existing administrator authentication and normal customer registration remained functional.
+
+### Checkout and Historical Pricing
+
+Checkout successfully created an order containing two products with an original total of $502.78.
+
+After the current catalog price of one product was reduced from $499.99 to $399.99, the historical order retained its original purchase price and total.
+
+The API response and MySQL records independently confirmed historical price preservation.
+
+### Insomnia Test Improvements
+
+Custom Insomnia checkout, order-history, and order-details assertions use captured customer IDs, generated order IDs, cart totals, and line-item counts.
+
+Temporary registration and login failures were investigated and traced to duplicate test usernames and inconsistent Insomnia environment values. Customer registration and authentication subsequently succeeded.
+
+### Verification Evidence
+
+The [README screenshot section](../README.md#application-screenshots) embeds or links all eight genuine WebP screenshots in [docs/screenshots](screenshots/).
+
+### Final Readiness
+
+**READY FOR LOCAL FRONTEND INTEGRATION, WITH DOCUMENTED PRODUCTION LIMITATIONS.**
+
+Previously documented production limitations remain applicable, including inventory management, concurrent checkout protection, database username uniqueness, and deployment-specific security configuration.
