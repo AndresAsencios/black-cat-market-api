@@ -75,7 +75,10 @@ public class ShoppingCartService
         }
         else
         {
-            // Increase the quantity of the existing item
+            if (existing.getQuantity() == Integer.MAX_VALUE)
+            {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cart quantity is too large");
+            }
             existing.setQuantity(existing.getQuantity() + 1);
 
             shoppingCartRepository.save(existing);

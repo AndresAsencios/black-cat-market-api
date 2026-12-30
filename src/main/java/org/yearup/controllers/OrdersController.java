@@ -6,6 +6,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.yearup.models.Order;
 import org.yearup.models.User;
+import org.yearup.security.SecurityUtils;
 import org.yearup.service.OrderService;
 import org.yearup.service.UserService;
 import org.yearup.models.OrderDetails;
@@ -78,6 +79,6 @@ public class OrdersController
 
         User user = userService.getByUserName(userName);
 
-        return user.getId();
+        return SecurityUtils.requireUserId(user);
     }
 }

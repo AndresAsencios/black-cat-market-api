@@ -1,9 +1,12 @@
 package org.yearup.controllers;
 
+import jakarta.validation.Valid;
+
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.yearup.models.Profile;
 import org.yearup.models.User;
+import org.yearup.security.SecurityUtils;
 import org.yearup.service.ProfileService;
 import org.yearup.service.UserService;
 
@@ -34,18 +37,18 @@ public class ProfileController
 
         User user = userService.getByUserName(userName);
 
-        return profileService.getByUserId(user.getId());
+        return profileService.getByUserId(SecurityUtils.requireUserId(user));
     }
 
     // PUT - Update the authenticated user's profile
     @PutMapping
     public Profile updateProfile(Principal principal,
-                                 @RequestBody Profile profile)
+                                 @Valid @RequestBody Profile profile)
     {
         String userName = principal.getName();
 
         User user = userService.getByUserName(userName);
 
-        return profileService.update(user.getId(), profile);
+        return profileService.update(SecurityUtils.requireUserId(user), profile);
     }
 }

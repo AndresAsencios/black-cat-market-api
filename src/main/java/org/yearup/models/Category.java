@@ -1,6 +1,8 @@
 package org.yearup.models;
 
 import jakarta.persistence.*;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 
 @Entity
 @Table(name = "categories")
@@ -12,6 +14,8 @@ public class Category
     private int categoryId;
 
     @Column(name = "name")
+    @NotBlank
+    @Size(max = 100)
     private String name;
 
     @Column(name = "description")

@@ -6,6 +6,8 @@ import org.springframework.web.server.ResponseStatusException;
 import org.yearup.models.Profile;
 import org.yearup.repository.ProfileRepository;
 
+import java.util.Objects;
+
 @Service
 public class ProfileService
 {
@@ -37,14 +39,14 @@ public class ProfileService
         Profile existing = getByUserId(userId);
 
         // Update editable profile information
-        existing.setFirstName(profile.getFirstName());
-        existing.setLastName(profile.getLastName());
-        existing.setPhone(profile.getPhone());
-        existing.setEmail(profile.getEmail());
-        existing.setAddress(profile.getAddress());
-        existing.setCity(profile.getCity());
-        existing.setState(profile.getState());
-        existing.setZip(profile.getZip());
+        existing.setFirstName(Objects.requireNonNullElse(profile.getFirstName(), existing.getFirstName()));
+        existing.setLastName(Objects.requireNonNullElse(profile.getLastName(), existing.getLastName()));
+        existing.setPhone(Objects.requireNonNullElse(profile.getPhone(), existing.getPhone()));
+        existing.setEmail(Objects.requireNonNullElse(profile.getEmail(), existing.getEmail()));
+        existing.setAddress(Objects.requireNonNullElse(profile.getAddress(), existing.getAddress()));
+        existing.setCity(Objects.requireNonNullElse(profile.getCity(), existing.getCity()));
+        existing.setState(Objects.requireNonNullElse(profile.getState(), existing.getState()));
+        existing.setZip(Objects.requireNonNullElse(profile.getZip(), existing.getZip()));
 
         // Save and return the updated profile
         return profileRepository.save(existing);

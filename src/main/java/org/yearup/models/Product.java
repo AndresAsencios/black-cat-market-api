@@ -1,6 +1,13 @@
 package org.yearup.models;
 
 import jakarta.persistence.*;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PositiveOrZero;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
 
@@ -14,34 +21,43 @@ public class Product
     private int productId;
 
     @Column(name = "name")
+    @NotBlank
+    @Size(max = 100)
     private String name;
 
     @Column(name = "price")
+    @NotNull
+    @DecimalMin("0.00")
+    @Digits(integer = 8, fraction = 2)
     private BigDecimal price;
 
     @Column(name = "category_id")
+    @Positive
     private int categoryId;
 
     @Column(name = "description")
     private String description;
 
     @Column(name = "subcategory")
+    @Size(max = 20)
     private String subCategory;
 
-    @Column(name = "stock")
-    private int stock;
+    @Column(name = "stock", nullable = false)
+    @PositiveOrZero
+    private Integer stock;
 
     @Column(name = "featured")
     private boolean isFeatured;
 
     @Column(name = "image_url")
+    @Size(max = 200)
     private String imageUrl;
 
     public Product()
     {
     }
 
-    public Product(int productId, String name, BigDecimal price, int categoryId, String description, String subCategory, int stock, boolean isFeatured, String imageUrl)
+    public Product(int productId, String name, BigDecimal price, int categoryId, String description, String subCategory, Integer stock, boolean isFeatured, String imageUrl)
     {
         this.productId = productId;
         this.name = name;
@@ -114,12 +130,12 @@ public class Product
         this.subCategory = subCategory;
     }
 
-    public int getStock()
+    public Integer getStock()
     {
         return stock;
     }
 
-    public void setStock(int stock)
+    public void setStock(Integer stock)
     {
         this.stock = stock;
     }
