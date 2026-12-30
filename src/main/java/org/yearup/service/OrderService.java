@@ -11,6 +11,8 @@ import org.yearup.models.ShoppingCart;
 import org.yearup.models.ShoppingCartItem;
 import org.yearup.repository.OrderRepository;
 import org.yearup.repository.OrderLineItemRepository;
+import org.yearup.models.OrderDetails;
+import java.util.List;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -97,5 +99,41 @@ public class OrderService
 
         // Return the newly created order
         return savedOrder;
+    }
+    // ==================== GET ====================
+
+    // Retrieve all orders belonging to the authenticated user
+    @Transactional(readOnly = true)
+    public List<Order> getByUserId(int userId)
+    {
+        return orderRepository.findByUserId(userId);
+    }
+
+    // Retrieve a specific order and its associated line items
+    @Transactional(readOnly = true)
+    public OrderDetails getOrderDetails(int userId, int orderId)
+    {
+        // Verify that the order belongs to the authenticated user
+        Order order = orderRepository
+                .findByOrderIdAndUserId(orderId, userId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Order not found"));
+
+        // Retrieve previously purchased products
+        List<OrderLineItem> lineItems =
+                orderLineItemRepository.findByOrderId(orderId);
+
+        // Calculate the total using stored purchase prices
+        BigDecimal total = lineItems.stream()
+                .map(item -> item.getSalesPrice()
+                        .multiply(BigDecimal.valueOf(item.getQuantity()))
+                        .subtract(item.getDiscount()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        // Include the original shipping charge
+        total = total.add(order.getShippingAmount());
+
+        return new OrderDetails(order, lineItems, total);
     }
 }

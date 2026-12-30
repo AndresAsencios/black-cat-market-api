@@ -8,6 +8,8 @@ import org.yearup.models.Order;
 import org.yearup.models.User;
 import org.yearup.service.OrderService;
 import org.yearup.service.UserService;
+import org.yearup.models.OrderDetails;
+import java.util.List;
 
 import java.security.Principal;
 
@@ -27,6 +29,27 @@ public class OrdersController
     {
         this.orderService = orderService;
         this.userService = userService;
+    }
+    // ==================== GET ====================
+
+    // Retrieve the authenticated user's order history
+    @GetMapping
+    public List<Order> getOrders(Principal principal)
+    {
+        int userId = getUserId(principal);
+
+        return orderService.getByUserId(userId);
+    }
+
+    // Retrieve a specific order belonging to the authenticated user
+    @GetMapping("/{orderId}")
+    public OrderDetails getOrderById(
+            Principal principal,
+            @PathVariable("orderId") int orderId)
+    {
+        int userId = getUserId(principal);
+
+        return orderService.getOrderDetails(userId, orderId);
     }
 
     // ==================== POST ====================
