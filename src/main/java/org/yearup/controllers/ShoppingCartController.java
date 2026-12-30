@@ -1,16 +1,21 @@
 package org.yearup.controllers;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 import org.yearup.models.ShoppingCart;
-import org.yearup.models.ShoppingCartItem;
 import org.yearup.models.User;
+import org.yearup.security.SecurityUtils;
 import org.yearup.service.ShoppingCartService;
 import org.yearup.service.UserService;
 
 import java.security.Principal;
+import java.math.BigDecimal;
 
 @RestController
 @RequestMapping("/cart")
@@ -63,12 +68,20 @@ public class ShoppingCartController
     public ShoppingCart updateProduct(
             Principal principal,
             @PathVariable int productId,
-            @RequestBody ShoppingCartItem item)
+            @Valid @RequestBody QuantityRequest item)
     {
         int userId = getUserId(principal);
 
-        return shoppingCartService.updateProduct(
-                userId, productId, item.getQuantity());
+        int quantity;
+        try
+        {
+            quantity = item.quantity().intValueExact();
+        }
+        catch (ArithmeticException e)
+        {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Quantity must be a whole number within range");
+        }
+        return shoppingCartService.updateProduct(userId, productId, quantity);
     }
 
     // ==================== DELETE ====================
@@ -82,6 +95,8 @@ public class ShoppingCartController
         return shoppingCartService.clearCart(userId);
     }
 
+    public record QuantityRequest(@NotNull BigDecimal quantity) {}
+
     // ==================== HELPER METHODS ====================
 
     // Retrieve the database ID of the authenticated user
@@ -90,6 +105,6 @@ public class ShoppingCartController
         String userName = principal.getName();
         User user = userService.getByUserName(userName);
 
-        return user.getId();
+        return SecurityUtils.requireUserId(user);
     }
 }

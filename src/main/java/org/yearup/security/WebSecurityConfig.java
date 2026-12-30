@@ -2,6 +2,8 @@ package org.yearup.security;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import jakarta.servlet.DispatcherType;
+import org.springframework.security.config.Customizer;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
@@ -48,8 +50,9 @@ public class WebSecurityConfig {
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
-                // we don't need CSRF because our token is invulnerable
+                // Authentication uses a bearer header and never relies on browser cookies.
                 .csrf(csrf -> csrf.disable())
+                .cors(Customizer.withDefaults())
 
                 .exceptionHandling(handling -> handling
                         .authenticationEntryPoint(jwtAuthenticationEntryPoint)
@@ -60,9 +63,15 @@ public class WebSecurityConfig {
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 
                 .authorizeHttpRequests(auth -> auth
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                        .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
-                        .anyRequest().permitAll())
+                        .requestMatchers(HttpMethod.POST, "/login", "/register").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/swagger-ui/**", "/swagger-ui.html",
+                                "/v3/api-docs/**", "/openapi.yaml", "/categories", "/categories/**",
+                                "/products", "/products/**").permitAll()
+                        .requestMatchers("/categories", "/categories/**", "/products", "/products/**").hasRole("ADMIN")
+                        .requestMatchers("/cart", "/cart/**", "/profile", "/orders", "/orders/**").authenticated()
+                        .anyRequest().denyAll())
 
                 .addFilterBefore(new JWTFilter(tokenProvider), UsernamePasswordAuthenticationFilter.class);
 

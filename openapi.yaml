@@ -1,15 +1,14 @@
 openapi: 3.0.3
 
 info:
-  title: Capstone API
+  title: Black Cat Market API
   description: >
-    RESTful API for the Year Up capstone project.
+    Grocery e-commerce API for Year Up United Capstone 3.
     Built with Spring Boot 4, Java 17, MySQL, and JWT authentication.
     Authenticate via POST /login to receive a JWT Bearer token.
     Pass it as "Authorization: Bearer {token}" on all protected requests.
     Tokens expire after 30 hours.
     Roles: ROLE_USER (standard user), ROLE_ADMIN (can manage products and categories).
-    Endpoints marked (@todo) are student assignments not yet implemented.
   version: 1.0.0
   contact:
     name: Year Up Capstone
@@ -53,7 +52,7 @@ components:
         password:
           type: string
           format: password
-          example: "p@ssw0rd"
+          example: "<LOCAL_PASSWORD>"
 
     RegisterRequest:
       type: object
@@ -65,22 +64,23 @@ components:
         password:
           type: string
           format: password
-          example: "p@ssw0rd"
+          example: "<LOCAL_PASSWORD>"
         confirmPassword:
           type: string
           format: password
-          example: "p@ssw0rd"
+          example: "<LOCAL_PASSWORD>"
         role:
           type: string
           example: ROLE_USER
-          enum: [ROLE_USER, ROLE_ADMIN]
+          enum: [ROLE_USER, USER, ROLE_ADMIN, ADMIN]
+          description: Public registration accepts the customer role. Administrator creation is restricted to isolated course mode.
 
     LoginResponse:
       type: object
       properties:
         token:
           type: string
-          example: "eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJqb2huZG9lIn0.abc123"
+          example: "<JWT_TOKEN>"
         user:
           $ref: '#/components/schemas/User'
 
@@ -94,9 +94,6 @@ components:
         username:
           type: string
           example: johndoe
-        role:
-          type: string
-          example: ROLE_USER
         authorities:
           type: array
           items:
@@ -111,6 +108,7 @@ components:
 
     Product:
       type: object
+      required: [name, price, categoryId]
       properties:
         productId:
           type: integer
@@ -118,10 +116,15 @@ components:
           example: 1
         name:
           type: string
+          maxLength: 100
+          minLength: 1
           example: "Smartphone"
         price:
           type: number
           format: decimal
+          minimum: 0
+          maximum: 99999999.99
+          multipleOf: 0.01
           example: 499.99
         categoryId:
           type: integer
@@ -131,19 +134,24 @@ components:
           example: "A powerful and feature-rich smartphone."
         subCategory:
           type: string
+          maxLength: 20
           example: "Black"
         stock:
           type: integer
+          minimum: 0
+          description: Omitted or null stock defaults to zero on create and preserves existing stock on update.
           example: 50
         featured:
           type: boolean
           example: false
         imageUrl:
           type: string
+          maxLength: 200
           example: "smartphone.jpg"
 
     Category:
       type: object
+      required: [name]
       properties:
         categoryId:
           type: integer
@@ -151,6 +159,8 @@ components:
           example: 1
         name:
           type: string
+          maxLength: 100
+          minLength: 1
           example: "Electronics"
         description:
           type: string
@@ -224,6 +234,7 @@ components:
         quantity:
           type: integer
           minimum: 1
+          maximum: 2147483647
           example: 3
 
     Profile:
@@ -273,9 +284,9 @@ components:
           example: 1
         date:
           type: string
-          format: date
+          description: ISO 8601 local timestamp without an offset
           readOnly: true
-          example: "2026-02-25"
+          example: "2026-02-25T14:30:00"
         address:
           type: string
           example: "123 Main St"
@@ -292,12 +303,6 @@ components:
           type: number
           format: decimal
           example: 0.00
-        lineItems:
-          type: array
-          readOnly: true
-          items:
-            $ref: '#/components/schemas/OrderLineItem'
-
     OrderLineItem:
       type: object
       properties:
@@ -309,8 +314,8 @@ components:
           type: integer
           readOnly: true
           example: 42
-        product:
-          $ref: '#/components/schemas/Product'
+        productId:
+          type: integer
         quantity:
           type: integer
           example: 2
@@ -323,6 +328,20 @@ components:
           format: decimal
           example: 0.00
 
+    OrderDetails:
+      type: object
+      required: [order, lineItems, total]
+      properties:
+        order:
+          $ref: '#/components/schemas/Order'
+        lineItems:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderLineItem'
+        total:
+          type: number
+          description: Sum of stored line prices times quantities, less line discounts, plus shipping
+
     ErrorResponse:
       type: object
       properties:
@@ -332,9 +351,9 @@ components:
         error:
           type: string
           example: "Not Found"
-        message:
+        path:
           type: string
-          example: "Resource not found"
+          example: /products/123
 
 paths:
 
@@ -355,10 +374,15 @@ paths:
               $ref: '#/components/schemas/LoginRequest'
             example:
               username: johndoe
-              password: "p@ssw0rd"
+              password: "<LOCAL_PASSWORD>"
       responses:
         '200':
           description: Login successful. JWT token returned.
+          headers:
+            Authorization:
+              schema:
+                type: string
+              description: Bearer token also provided in the response body
           content:
             application/json:
               schema:
@@ -369,6 +393,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '400':
+          description: Missing or invalid login fields
 
   /register:
     post:
@@ -391,9 +417,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/User'
         '400':
-          description: Validation error - passwords do not match or fields are missing
-        '409':
-          description: Username already taken
+          description: Invalid registration data or duplicate username
+        '403':
+          description: Administrator registration is disabled outside isolated course mode
 
   # ========== PRODUCTS ==========
 
@@ -444,6 +470,8 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/Product'
+        '400':
+          description: Invalid filter value or price range
 
     post:
       tags: [Products]
@@ -459,7 +487,7 @@ paths:
             schema:
               $ref: '#/components/schemas/Product'
       responses:
-        '200':
+        '201':
           description: Product created
           content:
             application/json:
@@ -469,6 +497,8 @@ paths:
           description: Missing or invalid token
         '403':
           description: Forbidden - ROLE_ADMIN required
+        '400':
+          description: Invalid product data or unknown category
 
   /products/{id}:
     get:
@@ -521,6 +551,8 @@ paths:
           description: Forbidden - ROLE_ADMIN required
         '404':
           description: Product not found
+        '400':
+          description: Invalid product data or unknown category
 
     delete:
       tags: [Products]
@@ -536,22 +568,25 @@ paths:
           schema:
             type: integer
       responses:
-        '200':
+        '204':
           description: Product deleted
+
         '401':
           description: Missing or invalid token
         '403':
           description: Forbidden - ROLE_ADMIN required
         '404':
           description: Product not found
+        '409':
+          description: Product is referenced by a cart or order
 
   # ========== CATEGORIES ==========
 
   /categories:
     get:
       tags: [Categories]
-      summary: Get all categories (@todo)
-      description: Returns all product categories. @todo - CategoriesController.getAll() stub exists but is not implemented. The controller is also missing @RestController, @RequestMapping, and @CrossOrigin annotations.
+      summary: Get all categories
+      description: Returns all product categories.
       operationId: getAllCategories
       security: []
       responses:
@@ -566,8 +601,8 @@ paths:
 
     post:
       tags: [Categories]
-      summary: Add category - Admin only (@todo)
-      description: Create a new category. Requires ROLE_ADMIN. @todo - CategoriesController.addCategory() stub exists but is not implemented.
+      summary: Add category - Admin only
+      description: Create a new category. Requires ROLE_ADMIN.
       operationId: addCategory
       security:
         - bearerAuth: []
@@ -578,7 +613,7 @@ paths:
             schema:
               $ref: '#/components/schemas/Category'
       responses:
-        '200':
+        '201':
           description: Category created
           content:
             application/json:
@@ -588,12 +623,14 @@ paths:
           description: Missing or invalid token
         '403':
           description: Forbidden - ROLE_ADMIN required
+        '400':
+          description: Invalid category data
 
   /categories/{id}:
     get:
       tags: [Categories]
-      summary: Get category by ID (@todo)
-      description: Returns a single category by ID. @todo - CategoriesController.getById() stub exists but is not implemented.
+      summary: Get category by ID
+      description: Returns a single category by ID.
       operationId: getCategoryById
       security: []
       parameters:
@@ -615,8 +652,8 @@ paths:
 
     put:
       tags: [Categories]
-      summary: Update category - Admin only (@todo)
-      description: Update a category by ID. Requires ROLE_ADMIN. @todo - CategoriesController.updateCategory() stub exists but is not implemented.
+      summary: Update category - Admin only
+      description: Update a category by ID. Requires ROLE_ADMIN.
       operationId: updateCategory
       security:
         - bearerAuth: []
@@ -641,11 +678,13 @@ paths:
           description: Forbidden - ROLE_ADMIN required
         '404':
           description: Category not found
+        '400':
+          description: Invalid category data
 
     delete:
       tags: [Categories]
-      summary: Delete category - Admin only (@todo)
-      description: Delete a category by ID. Requires ROLE_ADMIN. @todo - CategoriesController.deleteCategory() stub exists but is not implemented.
+      summary: Delete category - Admin only
+      description: Delete a category by ID. Requires ROLE_ADMIN.
       operationId: deleteCategory
       security:
         - bearerAuth: []
@@ -656,20 +695,23 @@ paths:
           schema:
             type: integer
       responses:
-        '200':
+        '204':
           description: Category deleted
+
         '401':
           description: Missing or invalid token
         '403':
           description: Forbidden - ROLE_ADMIN required
         '404':
           description: Category not found
+        '409':
+          description: Category is referenced by products
 
   /categories/{categoryId}/products:
     get:
       tags: [Categories]
-      summary: Get products in a category (@todo)
-      description: Returns all products belonging to the given category. @todo - CategoriesController.getProductsById() stub exists but is not implemented.
+      summary: Get products in a category
+      description: Returns all products belonging to the given category.
       operationId: getProductsByCategory
       security: []
       parameters:
@@ -696,8 +738,8 @@ paths:
   /cart:
     get:
       tags: [Shopping Cart]
-      summary: Get current user's cart (@todo)
-      description: Returns the full shopping cart for the logged-in user, including all items and the computed total. @todo - ShoppingCartController.getCart() stub exists but is not implemented. Controller is also missing @RestController, @RequestMapping, and @CrossOrigin annotations.
+      summary: Get current user's cart
+      description: Returns the full shopping cart for the logged-in user, including all items and the computed total.
       operationId: getCart
       security:
         - bearerAuth: []
@@ -713,8 +755,8 @@ paths:
 
     delete:
       tags: [Shopping Cart]
-      summary: Clear cart (@todo)
-      description: Deletes all items from the current user's cart. @todo - ShoppingCartController clear cart method is not yet implemented.
+      summary: Clear cart
+      description: Deletes all items from the current user's cart.
       operationId: clearCart
       security:
         - bearerAuth: []
@@ -727,8 +769,8 @@ paths:
   /cart/products/{productId}:
     post:
       tags: [Shopping Cart]
-      summary: Add product to cart (@todo)
-      description: Adds a product to the cart with quantity 1. If the product is already in the cart, increments the quantity by 1. No request body needed - the product ID is in the URL. @todo - ShoppingCartController add-product method is not yet implemented.
+      summary: Add product to cart
+      description: Adds a product to the cart with quantity 1. If the product is already in the cart, increments the quantity by 1. No request body needed - the product ID is in the URL.
       operationId: addProductToCart
       security:
         - bearerAuth: []
@@ -741,7 +783,7 @@ paths:
             type: integer
           example: 15
       responses:
-        '200':
+        '201':
           description: Product added or quantity incremented
           content:
             application/json:
@@ -751,11 +793,13 @@ paths:
           description: Unauthorized - must be logged in
         '404':
           description: Product not found
+        '400':
+          description: Quantity exceeds the supported integer range
 
     put:
       tags: [Shopping Cart]
-      summary: Update cart item quantity (@todo)
-      description: Sets a new quantity for a product already in the cart. The product must already be in the cart. @todo - ShoppingCartController update-item method is not yet implemented.
+      summary: Update cart item quantity
+      description: Sets a new quantity for a product already in the cart. The product must already be in the cart.
       operationId: updateCartItem
       security:
         - bearerAuth: []
@@ -786,14 +830,16 @@ paths:
           description: Unauthorized - must be logged in
         '404':
           description: Product not in cart
+        '400':
+          description: Quantity missing or outside the positive integer range
 
   # ========== PROFILE ==========
 
   /profile:
     get:
       tags: [Profile]
-      summary: Get current user's profile (@todo)
-      description: Returns the profile for the currently logged-in user. @todo - ProfileController is not yet implemented.
+      summary: Get current user's profile
+      description: Returns the profile for the currently logged-in user.
       operationId: getProfile
       security:
         - bearerAuth: []
@@ -806,11 +852,13 @@ paths:
                 $ref: '#/components/schemas/Profile'
         '401':
           description: Unauthorized - must be logged in
+        '404':
+          description: Profile not found
 
     put:
       tags: [Profile]
-      summary: Update current user's profile (@todo)
-      description: Updates the profile for the currently logged-in user. @todo - ProfileController is not yet implemented.
+      summary: Update current user's profile
+      description: Updates the profile for the currently logged-in user. Omitted or null fields preserve their values, and empty strings clear optional fields.
       operationId: updateProfile
       security:
         - bearerAuth: []
@@ -829,25 +877,73 @@ paths:
                 $ref: '#/components/schemas/Profile'
         '401':
           description: Unauthorized - must be logged in
+        '400':
+          description: Invalid profile data
+        '404':
+          description: Profile not found
 
   # ========== ORDERS ==========
 
   /orders:
-    post:
+    get:
       tags: [Orders]
-      summary: Checkout - create order from cart (@todo)
-      description: Converts the current user's shopping cart into a new order. Creates a record in the orders table and one order line item per cart item, then clears the cart. No request body required. @todo - OrdersController does not yet exist and must be created from scratch.
-      operationId: checkout
+      summary: List the authenticated user's orders
+      operationId: listOrders
       security:
         - bearerAuth: []
       responses:
         '200':
+          description: Order headers belonging to the authenticated user
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Order'
+        '401':
+          description: Valid bearer token required
+    post:
+      tags: [Orders]
+      summary: Checkout - create order from cart
+      description: Converts the current user's shopping cart into a new order. Creates a record in the orders table and one order line item per cart item, then clears the cart. No request body required.
+      operationId: checkout
+      security:
+        - bearerAuth: []
+      responses:
+        '201':
           description: Order created and cart cleared
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Order'
         '400':
-          description: Cart is empty
+          description: Cart is empty or shipping address is incomplete or too long
         '401':
           description: Unauthorized - must be logged in
+        '404':
+          description: Shipping profile not found
+
+  /orders/{orderId}:
+    get:
+      tags: [Orders]
+      summary: Get an order and its historical line items
+      operationId: getOrderDetails
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Order, line items, and total calculated from purchase prices
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderDetails'
+        '401':
+          description: Valid bearer token required
+        '404':
+          description: Order does not exist or is not owned by the caller

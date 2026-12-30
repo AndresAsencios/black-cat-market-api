@@ -3,6 +3,7 @@ package org.yearup.service;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 import org.springframework.web.server.ResponseStatusException;
 import org.yearup.models.Order;
 import org.yearup.models.OrderLineItem;
@@ -58,6 +59,12 @@ public class OrderService
 
         // Retrieve the user's shipping information
         Profile profile = profileService.getByUserId(userId);
+        if (!StringUtils.hasText(profile.getAddress()) || profile.getAddress().length() > 100
+                || !StringUtils.hasText(profile.getCity()) || !StringUtils.hasText(profile.getState())
+                || !StringUtils.hasText(profile.getZip()))
+        {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A complete shipping address is required");
+        }
 
         // Create the order
         Order order = new Order();

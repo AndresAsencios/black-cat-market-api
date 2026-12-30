@@ -1,4 +1,6 @@
 package org.yearup.models.authentication;
+
+import jakarta.validation.constraints.NotBlank;
 /*
     The acronym DTO is being used for "data transfer object". It means that this type of class is specifically
     created to transfer data between the client and the server. For example, LoginDto represents the data a
@@ -7,7 +9,9 @@ package org.yearup.models.authentication;
  */
 public class LoginDto {
 
+   @NotBlank
    private String username;
+   @NotBlank
    private String password;
 
    public String getUsername() {
@@ -30,7 +34,6 @@ public class LoginDto {
    public String toString() {
       return "LoginDTO{" +
               "username='" + username + '\'' +
-              ", password='" + password + '\'' +
               '}';
    }
 }

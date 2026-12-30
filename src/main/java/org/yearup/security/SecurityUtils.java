@@ -6,6 +6,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+import org.yearup.models.User;
 
 import java.util.Optional;
 
@@ -14,6 +17,13 @@ public class SecurityUtils {
     private static final Logger LOG = LoggerFactory.getLogger(SecurityUtils.class);
 
     private SecurityUtils() {
+    }
+
+    public static int requireUserId(User user) {
+        if (user == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Account is unavailable");
+        }
+        return user.getId();
     }
 
     /**
