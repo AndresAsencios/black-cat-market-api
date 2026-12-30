@@ -1,0 +1,14 @@
+========================================================
+
+                 /\_/\         /\_/\
+                ( o.o )       ( o.o )
+                 > ^ <         > ^ <
+
+                 BLACK CAT MARKET
+
+              Grocery E-Commerce API
+                By Andres Asencios
+
+         Spring Boot | Java 17 | MySQL | JWT
+
+========================================================
