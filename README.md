@@ -4,7 +4,7 @@ Black Cat Market is a grocery e-commerce REST API developed by **Andres Asencios
 
 The API serves the [Black Cat Market storefront](https://github.com/AndresAsencios/black-cat-market-web), from browsing groceries to checkout and order history.
 
-[Setup](#local-setup) · [API reference](#api-reference) · [Testing](#testing) · [Database](#database-design) · [Audit and traceability](docs/backend-audit.md) · [Developer](#developer)
+[Project structure](#project-structure) · [Setup](#local-setup) · [API reference](#api-reference) · [Testing](#testing) · [Database](#database-design) · [Audit and traceability](docs/backend-audit.md) · [Developer](#developer)
 
 ## Features
 
@@ -54,18 +54,131 @@ erDiagram
 | `orders` | Owner FK, date, copied shipping address, and `DECIMAL(10,2)` shipping amount. |
 | `order_line_items` | Order and product FKs, quantity, and `DECIMAL(10,2)` purchase price and line discount. |
 
+## Project structure
+
+Black Cat Market is split across two independent GitHub repositories. [`black-cat-market-api`](https://github.com/AndresAsencios/black-cat-market-api) holds the Spring Boot REST API, MySQL setup scripts, and backend tests. [`black-cat-market-web`](https://github.com/AndresAsencios/black-cat-market-web) holds the storefront, which calls the API over HTTP.
+
+The `repository` package contains the DAO interfaces. Spring Data JPA supplies their implementations at runtime, and Hibernate uses the configured MySQL datasource.
+
 ```text
-src/main/java/org/yearup/
-  controllers/    HTTP endpoints
-  service/        Business logic and transactions
-  repository/     Spring Data JPA access
-  models/         Entities, responses and authentication DTOs
-  security/       Spring Security and JWT
-src/main/resources/   Application settings, banner and served OpenAPI
-src/test/             Unit, MVC, and isolated persistence tests
-database/             Instructor-provided MySQL scripts
-docs/                 Requirements and audit evidence
-.github/workflows/    Instructor bootstrap and backend verification
+.
+├── .github/
+│   ├── capstone-issues/  # Capstone issue templates
+│   │   ├── 01-bug-search.md
+│   │   └── 02-bug-update.md
+│   └── workflows/  # GitHub Actions workflows
+│       ├── backend-ci.yml  # Runs Maven verification
+│       └── bootstrap-capstone-project.yml  # Creates starter issues
+├── .mvn/
+│   └── wrapper/  # Maven Wrapper configuration
+│       ├── maven-wrapper.jar  # Checked-in wrapper bootstrap
+│       └── maven-wrapper.properties  # Maven distribution settings
+├── database/  # Instructor-provided MySQL scripts
+│   ├── create_database_clothingstore.sql
+│   ├── create_database_easyshop.sql
+│   ├── create_database_grocerystore.sql  # Grocery schema and seed data
+│   ├── create_database_recordshop.sql
+│   └── create_database_videogamestore.sql
+├── docs/
+│   ├── screenshots/  # Backend verification screenshots
+│   └── backend-audit.md  # Audit and verification notes
+├── src/
+│   ├── main/
+│   │   ├── java/
+│   │   │   └── org/
+│   │   │       └── yearup/
+│   │   │           ├── controllers/  # REST endpoints
+│   │   │           │   ├── AuthenticationController.java
+│   │   │           │   ├── CategoriesController.java
+│   │   │           │   ├── OrdersController.java
+│   │   │           │   ├── ProductsController.java
+│   │   │           │   ├── ProfileController.java
+│   │   │           │   └── ShoppingCartController.java
+│   │   │           ├── models/  # Domain entities and response models
+│   │   │           │   ├── authentication/  # Login, registration, and authority types
+│   │   │           │   │   ├── Authority.java
+│   │   │           │   │   ├── LoginDto.java
+│   │   │           │   │   ├── LoginResponseDto.java
+│   │   │           │   │   └── RegisterUserDto.java
+│   │   │           │   ├── CartItem.java
+│   │   │           │   ├── Category.java
+│   │   │           │   ├── Order.java
+│   │   │           │   ├── OrderDetails.java
+│   │   │           │   ├── OrderLineItem.java
+│   │   │           │   ├── Product.java
+│   │   │           │   ├── Profile.java
+│   │   │           │   ├── ShoppingCart.java
+│   │   │           │   ├── ShoppingCartItem.java
+│   │   │           │   └── User.java
+│   │   │           ├── repository/  # Spring Data JPA DAO interfaces
+│   │   │           │   ├── CategoryRepository.java
+│   │   │           │   ├── OrderLineItemRepository.java
+│   │   │           │   ├── OrderRepository.java
+│   │   │           │   ├── ProductRepository.java
+│   │   │           │   ├── ProfileRepository.java
+│   │   │           │   ├── ShoppingCartRepository.java
+│   │   │           │   └── UserRepository.java
+│   │   │           ├── security/  # Spring Security and access handling
+│   │   │           │   ├── jwt/  # JWT request filter and token provider
+│   │   │           │   │   ├── JWTFilter.java
+│   │   │           │   │   └── TokenProvider.java
+│   │   │           │   ├── JwtAccessDeniedHandler.java
+│   │   │           │   ├── JwtAuthenticationEntryPoint.java
+│   │   │           │   ├── SecurityUtils.java
+│   │   │           │   ├── UserModelDetailsService.java
+│   │   │           │   ├── UserNotActivatedException.java
+│   │   │           │   └── WebSecurityConfig.java  # Security configuration
+│   │   │           ├── service/  # Business logic and transactions
+│   │   │           │   ├── CategoryService.java
+│   │   │           │   ├── OrderService.java
+│   │   │           │   ├── ProductService.java
+│   │   │           │   ├── ProfileService.java
+│   │   │           │   ├── ShoppingCartService.java
+│   │   │           │   └── UserService.java
+│   │   │           └── ECommerceApplication.java  # Spring Boot entry point
+│   │   └── resources/  # Runtime resources
+│   │       ├── static/
+│   │       │   └── openapi.yaml  # OpenAPI served by the application
+│   │       ├── application-course-admin.properties  # Optional course admin profile
+│   │       ├── application.properties  # Main application configuration
+│   │       ├── banner-blackcatmarket.txt  # Black Cat Market startup banner
+│   │       ├── banner-clothingstore.txt
+│   │       ├── banner-easyshop.txt
+│   │       ├── banner-grocerystore.txt
+│   │       ├── banner-recordshop.txt
+│   │       ├── banner-videogamestore.txt
+│   │       └── banner.txt
+│   └── test/
+│       ├── java/
+│       │   └── org/
+│       │       └── yearup/
+│       │           ├── controllers/  # HTTP controller tests
+│       │           │   ├── CategoriesControllerTest.java
+│       │           │   ├── OrdersControllerTest.java
+│       │           │   ├── ProfileControllerTest.java
+│       │           │   └── ShoppingCartControllerTest.java
+│       │           ├── repository/  # JPA repository tests
+│       │           │   └── ProductRepositoryTest.java
+│       │           ├── security/  # JWT tests
+│       │           │   └── TokenProviderTest.java
+│       │           ├── service/  # Service and registration tests
+│       │           │   ├── CategoryServiceTest.java
+│       │           │   ├── CourseRegistrationTest.java
+│       │           │   ├── OrderServiceTest.java
+│       │           │   ├── ProductServiceTest.java
+│       │           │   ├── ProfileServiceTest.java
+│       │           │   └── ShoppingCartServiceTest.java
+│       │           └── BackendIntegrationTest.java  # API integration tests with H2
+│       └── resources/  # Test configuration and SQL fixtures
+│           ├── application.properties
+│           ├── test-data.sql
+│           └── test-insert-data.sql
+├── .gitignore  # Git exclusions
+├── mvnw  # Maven Wrapper for Unix and Git Bash
+├── mvnw.cmd  # Maven Wrapper for Windows
+├── openapi.yaml  # OpenAPI specification
+├── pom.xml  # Maven build and dependencies
+└── README.md  # Setup and API guide
 ```
 
 ## Local setup
