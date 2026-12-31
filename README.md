@@ -125,6 +125,7 @@ Swagger UI is at `http://localhost:8080/swagger-ui.html`. The maintained [OpenAP
 | POST / PUT / DELETE | `/products` for POST, `/products/{id}` for PUT and DELETE | Admin | **201 / 200 / 204**. Omitted stock defaults to zero on create and is preserved on update. Referenced products return **409** on delete. |
 | GET / DELETE | `/cart` | Signed in | **200** cart. DELETE returns an empty cart. |
 | POST / PUT | `/cart/products/{productId}` | Signed in | **201 / 200** with updated cart. POST takes no body and adds or increments. PUT takes `{"quantity":2}`. |
+| DELETE | `/cart/products/{productId}` | Signed in | **200** with the updated cart and recalculated total. An absent item leaves the cart unchanged. |
 | GET / PUT | `/profile` | Signed in | **200** profile. The authenticated account determines the record. Omitted or null fields preserve values. Explicit empty strings clear optional fields. |
 | POST | `/orders` | Signed in | **201** order header. No body. Empty cart or incomplete shipping details return **400**. |
 | GET | `/orders` | Signed in | **200** list of the caller’s order headers. |

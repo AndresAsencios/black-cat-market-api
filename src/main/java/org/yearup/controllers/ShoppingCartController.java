@@ -86,6 +86,12 @@ public class ShoppingCartController
 
     // ==================== DELETE ====================
 
+    @DeleteMapping("/products/{productId}")
+    public ShoppingCart removeProduct(Principal principal, @PathVariable int productId)
+    {
+        return shoppingCartService.removeProduct(getUserId(principal), productId);
+    }
+
     // Clear the current user's shopping cart
     @DeleteMapping
     public ShoppingCart clearCart(Principal principal)

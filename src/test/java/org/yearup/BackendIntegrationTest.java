@@ -214,6 +214,81 @@ class BackendIntegrationTest
     }
 
     @Test
+    void removingCartProductPreservesOtherItemsAndRecalculatesTotal() throws Exception
+    {
+        String owner = fixtureUser("remove-cart-owner", "ROLE_USER");
+        int ownerId = userId(owner);
+        int categoryId = fixtureCategory("cart removal");
+        int removedProductId = fixtureProduct(categoryId, "remove from cart");
+        int retainedProductId = fixtureProduct(categoryId, "retain in cart");
+        carts.addProduct(ownerId, removedProductId);
+        carts.addProduct(ownerId, removedProductId);
+        carts.addProduct(ownerId, retainedProductId);
+        carts.addProduct(ownerId, retainedProductId);
+        assertThat(carts.getByUserId(ownerId).getTotal()).isEqualByComparingTo("13.00");
+
+        mvc.perform(delete("/cart/products/{id}", removedProductId).header("Authorization", login(owner)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items['" + removedProductId + "']").doesNotExist())
+                .andExpect(jsonPath("$.items['" + retainedProductId + "'].quantity").value(2))
+                .andExpect(jsonPath("$.total").value(6.50));
+
+        assertThat(carts.getByUserId(ownerId).getItems()).containsOnlyKeys(retainedProductId);
+        mvc.perform(get("/products/{id}", removedProductId)).andExpect(status().isOk());
+    }
+
+    @Test
+    void removingCartProductDoesNotRemoveSameProductFromAnotherAccount() throws Exception
+    {
+        String owner = fixtureUser("remove-shared-owner", "ROLE_USER");
+        String other = fixtureUser("remove-shared-other", "ROLE_USER");
+        int productId = fixtureProduct(fixtureCategory("shared removal"), "shared cart product");
+        carts.addProduct(userId(owner), productId);
+        carts.addProduct(userId(other), productId);
+
+        mvc.perform(delete("/cart/products/{id}", productId).header("Authorization", login(owner)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items").isEmpty())
+                .andExpect(jsonPath("$.total").value(0));
+        mvc.perform(get("/cart").header("Authorization", login(other)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items['" + productId + "'].quantity").value(1))
+                .andExpect(jsonPath("$.total").value(3.25));
+    }
+
+    @Test
+    void removingAbsentCartProductIsSafeToRepeat() throws Exception
+    {
+        String owner = fixtureUser("repeat-cart-removal", "ROLE_USER");
+        int categoryId = fixtureCategory("repeated removal");
+        int absentProductId = fixtureProduct(categoryId, "absent cart product");
+        int retainedProductId = fixtureProduct(categoryId, "kept cart product");
+        carts.addProduct(userId(owner), retainedProductId);
+        String bearer = login(owner);
+
+        for (int attempt = 0; attempt < 2; attempt++)
+        {
+            mvc.perform(delete("/cart/products/{id}", absentProductId).header("Authorization", bearer))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.items['" + retainedProductId + "'].quantity").value(1))
+                    .andExpect(jsonPath("$.total").value(3.25));
+        }
+    }
+
+    @Test
+    void cartProductRemovalRequiresAuthentication() throws Exception
+    {
+        String owner = fixtureUser("unauthenticated-cart-removal", "ROLE_USER");
+        int ownerId = userId(owner);
+        int productId = fixtureProduct(fixtureCategory("protected removal"), "protected cart product");
+        carts.addProduct(ownerId, productId);
+
+        mvc.perform(delete("/cart/products/{id}", productId)).andExpect(status().isUnauthorized());
+
+        assertThat(carts.getByUserId(ownerId).getItems()).containsOnlyKeys(productId);
+    }
+
+    @Test
     void publishedOpenApiAndSwaggerUiAreReachable() throws Exception
     {
         String specification = mvc.perform(get("/openapi.yaml")).andExpect(status().isOk())
