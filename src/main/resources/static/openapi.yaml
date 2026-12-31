@@ -833,6 +833,31 @@ paths:
         '400':
           description: Quantity missing or outside the positive integer range
 
+    delete:
+      tags: [Shopping Cart]
+      summary: Remove a product from the current user's cart
+      description: Removes the entire cart row for this product. Other cart items and the catalog product are preserved. An absent cart item leaves the cart unchanged.
+      operationId: removeProductFromCart
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          description: ID of the product to remove from the cart
+          schema:
+            type: integer
+          example: 15
+      responses:
+        '200':
+          description: Updated cart with the recalculated total
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShoppingCart'
+        '401':
+          description: Valid bearer token required
+
   # ========== PROFILE ==========
 
   /profile:

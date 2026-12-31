@@ -123,6 +123,13 @@ public class ShoppingCartService
 
     // ==================== DELETE ====================
 
+    @Transactional
+    public ShoppingCart removeProduct(int userId, int productId)
+    {
+        shoppingCartRepository.deleteByUserIdAndProductId(userId, productId);
+        return getByUserId(userId);
+    }
+
     // Clear all cart items belonging to the current user
     @Transactional
     public ShoppingCart clearCart(int userId)
